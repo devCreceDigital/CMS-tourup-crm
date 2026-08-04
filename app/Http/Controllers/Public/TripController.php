@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Controllers\Public;
+
+use App\Http\Controllers\Controller;
+use App\Models\Agency;
+use App\Models\Trip;
+use App\Models\TripCategory;
+
+class TripController extends Controller
+{
+    public function index(): \Illuminate\View\View
+    {
+        $query = Trip::whereIn('status', ['active', 'on_sale'])->with('category');
+
+        if ($q = request('q')) {
+            $query->where(function ($qry) use ($q) {
+                $qry->where('name', 'like', "%{$q}%")
+                    ->orWhere('destination', 'like', "%{$q}%")
+                    ->orWhere('description', 'like', "%{$q}%");
+            });
+        }
+
+        if ($slug = request('categoria')) {
+            $category = TripCategory::where('slug', $slug)->where('is_active', true)->first();
+            if ($category) {
+                $query->where('trip_category_id', $category->id);
+            }
+        }
+
+        $trips = $query->orderBy('start_date')->paginate(12);
+
+        $categories = TripCategory::where('is_active', true)->get();
+        $agency = Agency::first();
+        $theme = request('preview_theme') ?: session('preview_theme') ?: ($agency->active_theme ?? 'ethos_earth');
+
+        return view("themes.{$theme}.public.trips", compact('trips', 'categories', 'agency'));
+    }
+}
